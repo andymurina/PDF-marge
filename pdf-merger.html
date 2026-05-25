@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Merger</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f2ed; --surface: #fefefe; --ink: #1a1714; --ink-muted: #6b6560; --ink-faint: #b5b0a8;
+    --accent: #c84b2f; --accent-light: #f5e8e4; --border: #ddd9d2; --border-strong: #b5b0a8;
+    --success: #2d7a4f; --success-light: #e4f2eb; --radius: 4px;
+    --font-display: 'Syne', sans-serif; --font-mono: 'DM Mono', monospace;
+  }
+  body { font-family: var(--font-mono); background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 3rem 1rem 4rem; }
+  header { text-align: center; margin-bottom: 3rem; }
+  .logo { font-family: var(--font-display); font-weight: 800; font-size: 2.8rem; letter-spacing: -0.04em; color: var(--ink); line-height: 1; margin-bottom: 0.4rem; }
+  .logo span { color: var(--accent); }
+  .tagline { font-size: 0.78rem; color: var(--ink-muted); letter-spacing: 0.12em; text-transform: uppercase; }
+  .container { width: 100%; max-width: 640px; }
+  .drop-zone {
+    border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface);
+    padding: 3rem 2rem; text-align: center; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s; position: relative;
+  }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: var(--accent-light); }
+  .drop-icon { width: 48px; height: 48px; margin: 0 auto 1rem; border: 1.5px solid var(--border-strong); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; }
+  .drop-zone:hover .drop-icon, .drop-zone.over .drop-icon { border-color: var(--accent); }
+  .drop-icon svg { width: 22px; height: 22px; }
+  .drop-label { font-family: var(--font-display); font-weight: 700; font-size: 1rem; margin-bottom: 0.4rem; }
+  .drop-sub { font-size: 0.72rem; color: var(--ink-muted); letter-spacing: 0.06em; }
+  input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .file-list { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  .file-item {
+    display: flex; align-items: center; gap: 0.75rem; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 0.65rem 0.75rem;
+    cursor: grab; transition: border-color 0.12s, box-shadow 0.12s; user-select: none;
+  }
+  .file-item:active { cursor: grabbing; }
+  .file-item.dragging { opacity: 0.4; }
+  .file-item.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+  .drag-handle { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; padding: 2px; }
+  .drag-handle span { display: block; width: 16px; height: 1.5px; background: var(--ink-faint); border-radius: 2px; }
+  .file-num { font-size: 0.68rem; color: var(--ink-muted); min-width: 1.5rem; text-align: right; flex-shrink: 0; }
+  .file-name { flex: 1; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-pages { font-size: 0.68rem; color: var(--ink-muted); flex-shrink: 0; }
+  .file-remove { background: none; border: none; cursor: pointer; color: var(--ink-faint); font-size: 1rem; line-height: 1; padding: 2px 4px; border-radius: 2px; transition: color 0.12s; flex-shrink: 0; }
+  .file-remove:hover { color: var(--accent); }
+  .actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center; }
+  .btn-merge {
+    flex: 1; font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em;
+    background: var(--ink); color: #fefefe; border: none; border-radius: var(--radius);
+    padding: 0.85rem 1.5rem; cursor: pointer; transition: background 0.15s, transform 0.08s;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  }
+  .btn-merge:hover { background: var(--accent); }
+  .btn-merge:active { transform: scale(0.98); }
+  .btn-merge:disabled { background: var(--ink-faint); cursor: not-allowed; transform: none; }
+  .btn-clear { font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-muted); background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.85rem 1rem; cursor: pointer; transition: color 0.12s, border-color 0.12s; white-space: nowrap; }
+  .btn-clear:hover { color: var(--accent); border-color: var(--accent); }
+  .status-bar { margin-top: 1rem; padding: 0.65rem 0.75rem; border-radius: var(--radius); font-size: 0.75rem; display: none; align-items: center; gap: 0.5rem; }
+  .status-bar.processing { display: flex; background: var(--accent-light); color: var(--accent); border: 1px solid #e8c4bb; }
+  .status-bar.done { display: flex; background: var(--success-light); color: var(--success); border: 1px solid #b8dfc9; }
+  .status-bar.error { display: flex; background: #fdecea; color: #b92020; border: 1px solid #f0b8b8; }
+  .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress-wrap { margin-top: 0.75rem; display: none; }
+  .progress-wrap.active { display: block; }
+  .progress-track { height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 0.4rem; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.15s ease; width: 0%; }
+  .progress-label { font-size: 0.68rem; color: var(--ink-muted); }
+  .summary { margin-top: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--ink-muted); }
+  .output-name-row { margin-top: 1.5rem; display: flex; align-items: center; gap: 0.5rem; }
+  .output-name-row label { font-size: 0.72rem; color: var(--ink-muted); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+  .output-name-row input[type="text"] { flex: 1; font-family: var(--font-mono); font-size: 0.82rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.45rem 0.65rem; color: var(--ink); outline: none; transition: border-color 0.12s; }
+  .output-name-row input[type="text"]:focus { border-color: var(--accent); }
+  .tip { margin-top: 2rem; font-size: 0.68rem; color: var(--ink-faint); text-align: center; letter-spacing: 0.05em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">PDF<span>+</span>JOIN</div>
+  <p class="tagline">複数のPDFを一つにまとめる</p>
+</header>
+<div class="container">
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".pdf" multiple>
+    <div class="drop-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M12 4v12m0-12L8 8m4-4l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <p class="drop-label">PDFをドロップ、またはクリックして選択</p>
+    <p class="drop-sub">複数ファイル対応 — ドラッグで順番を変更できます</p>
+  </div>
+
+  <div class="file-list" id="fileList"></div>
+
+  <div id="summaryBar" class="summary" style="display:none;">
+    <span id="summaryFiles"></span>
+    <span id="summaryPages"></span>
+  </div>
+
+  <div class="output-name-row" id="outputNameRow" style="display:none;">
+    <label>出力ファイル名</label>
+    <input type="text" id="outputName" value="merged.pdf" spellcheck="false">
+  </div>
+
+  <div class="actions" id="actionsBar" style="display:none;">
+    <button class="btn-merge" id="mergeBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M8 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2v-1" stroke-linecap="round"/>
+        <path d="M16 2h6v6M22 2l-9 9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      PDFを結合する
+    </button>
+    <button class="btn-clear" id="clearBtn">クリア</button>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-label" id="progressLabel"></div>
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <span id="statusIcon"></span>
+    <span id="statusMsg"></span>
+  </div>
+
+  <p class="tip">すべての処理はブラウザ内で完結。ファイルはサーバーに送信されません。</p>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const dropZone    = document.getElementById('dropZone');
+const fileInput   = document.getElementById('fileInput');
+const fileListEl  = document.getElementById('fileList');
+const mergeBtn    = document.getElementById('mergeBtn');
+const clearBtn    = document.getElementById('clearBtn');
+const actionsBar  = document.getElementById('actionsBar');
+const outputNameRow = document.getElementById('outputNameRow');
+const outputName  = document.getElementById('outputName');
+const statusBar   = document.getElementById('statusBar');
+const statusMsg   = document.getElementById('statusMsg');
+const statusIcon  = document.getElementById('statusIcon');
+const progressWrap  = document.getElementById('progressWrap');
+const progressFill  = document.getElementById('progressFill');
+const progressLabel = document.getElementById('progressLabel');
+const summaryBar  = document.getElementById('summaryBar');
+const summaryFiles  = document.getElementById('summaryFiles');
+const summaryPages  = document.getElementById('summaryPages');
+
+let files = [];
+let dragSrcIdx = null;
+
+/* ── ファイル追加 ── */
+fileInput.addEventListener('change', e => { addFiles(Array.from(e.target.files)); fileInput.value = ''; });
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', ()  => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('over');
+  const dropped = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  if (dropped.length) addFiles(dropped);
+});
+
+async function getPageCount(file) {
+  try {
+    const buf = await file.arrayBuffer();
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf), password: '' }).promise;
+    const n = doc.numPages;
+    doc.destroy();
+    return n;
+  } catch { return '?'; }
+}
+
+async function addFiles(newFiles) {
+  for (const f of newFiles) {
+    if (!files.find(x => x.file.name === f.name && x.file.size === f.size)) {
+      const pages = await getPageCount(f);
+      files.push({ file: f, pages });
+    }
+  }
+  renderList();
+}
+
+/* ── リスト描画 ── */
+function renderList() {
+  fileListEl.innerHTML = '';
+  const show = files.length > 0;
+  actionsBar.style.display  = show ? 'flex'  : 'none';
+  outputNameRow.style.display = show ? 'flex' : 'none';
+  summaryBar.style.display  = show ? 'flex'  : 'none';
+  if (!show) return;
+
+  files.forEach((item, idx) => {
+    const el = document.createElement('div');
+    el.className = 'file-item';
+    el.draggable = true;
+    el.dataset.idx = idx;
+    el.innerHTML = `
+      <div class="drag-handle"><span></span><span></span><span></span></div>
+      <span class="file-num">${String(idx + 1).padStart(2, '0')}</span>
+      <span class="file-name" title="${item.file.name}">${item.file.name}</span>
+      <span class="file-pages">${item.pages}p</span>
+      <button class="file-remove" data-idx="${idx}">×</button>`;
+    el.addEventListener('dragstart', onDragStart);
+    el.addEventListener('dragover',  onDragOver);
+    el.addEventListener('dragleave', onDragLeave);
+    el.addEventListener('drop',      onDrop);
+    el.addEventListener('dragend',   onDragEnd);
+    el.querySelector('.file-remove').addEventListener('click', e => {
+      e.stopPropagation();
+      files.splice(+e.currentTarget.dataset.idx, 1);
+      renderList();
+    });
+    fileListEl.appendChild(el);
+  });
+
+  const total = files.reduce((s, f) => s + (typeof f.pages === 'number' ? f.pages : 0), 0);
+  summaryFiles.textContent = `${files.length} ファイル`;
+  summaryPages.textContent = `合計 ${total} ページ`;
+}
+
+/* ── ドラッグ並び替え ── */
+function onDragStart(e) { dragSrcIdx = +this.dataset.idx; this.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; }
+function onDragOver(e)  { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; this.classList.add('drag-over'); }
+function onDragLeave()  { this.classList.remove('drag-over'); }
+function onDrop(e) {
+  e.stopPropagation();
+  const ti = +this.dataset.idx;
+  if (dragSrcIdx !== null && dragSrcIdx !== ti) {
+    files.splice(ti, 0, files.splice(dragSrcIdx, 1)[0]);
+    renderList();
+  }
+  this.classList.remove('drag-over');
+}
+function onDragEnd() {
+  document.querySelectorAll('.file-item').forEach(el => el.classList.remove('dragging', 'drag-over'));
+  dragSrcIdx = null;
+}
+
+clearBtn.addEventListener('click', () => {
+  files = []; renderList(); hideStatus();
+  progressWrap.classList.remove('active');
+  progressFill.style.width = '0%';
+});
+
+/* ── PDF結合 ── */
+mergeBtn.addEventListener('click', mergePdfs);
+
+/* ページを Canvas に描画して dataURL を返す（canvas は毎回新規作成） */
+async function renderPageToDataURL(page, scale) {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width  = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const renderTask = page.render({ canvasContext: ctx, viewport });
+  await renderTask.promise;         // 描画完了まで確実に待つ
+
+  // toDataURL は描画完了後に同期的に取得
+  const dataURL = canvas.toDataURL('image/png');
+
+  // メモリ解放
+  canvas.width = 0;
+  canvas.height = 0;
+
+  return { dataURL, w: viewport.width, h: viewport.height };
+}
+
+async function mergePdfs() {
+  if (!files.length) return;
+  mergeBtn.disabled = true;
+  progressWrap.classList.add('active');
+  progressFill.style.width = '0%';
+  progressLabel.textContent = '準備中...';
+  hideStatus();
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const SCALE = 2.0;   // 解像度（高いほど鮮明、重くなる）
+    let pdf = null;
+    let done = 0;
+
+    // 総ページ数を事前に確定
+    const totalPages = files.reduce((s, f) => s + (typeof f.pages === 'number' ? f.pages : 1), 0);
+
+    for (let fi = 0; fi < files.length; fi++) {
+      const buf = await files[fi].file.arrayBuffer();
+      const pdfDoc = await pdfjsLib.getDocument({
+        data: new Uint8Array(buf),
+        password: '',
+        disableFontFace: false,
+        cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/',
+      }).promise;
+
+      for (let pi = 1; pi <= pdfDoc.numPages; pi++) {
+        progressLabel.textContent =
+          `ファイル ${fi + 1}/${files.length}　ページ ${pi}/${pdfDoc.numPages} を処理中...`;
+
+        const page = await pdfDoc.getPage(pi);
+        const { dataURL, w, h } = await renderPageToDataURL(page, SCALE);
+        page.cleanup();   // ページリソース解放
+
+        // jsPDF 座標系: pt (1pt = 1/72inch)、画像サイズ → pt へ変換
+        const wPt = w / SCALE * 0.75;
+        const hPt = h / SCALE * 0.75;
+        const orient = wPt > hPt ? 'l' : 'p';
+
+        if (!pdf) {
+          pdf = new jsPDF({ orientation: orient, unit: 'pt', format: [wPt, hPt], compress: true });
+        } else {
+          pdf.addPage([wPt, hPt], orient);
+        }
+
+        pdf.addImage(dataURL, 'PNG', 0, 0, wPt, hPt, undefined, 'FAST');
+
+        done++;
+        progressFill.style.width = `${Math.round((done / totalPages) * 100)}%`;
+
+        // レンダリングが重い場合にUIをブロックしないよう1フレーム譲る
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      pdfDoc.destroy();
+    }
+
+    // 保存
+    const fname = outputName.value.trim();
+    pdf.save(fname.endsWith('.pdf') ? fname : fname + '.pdf');
+    progressLabel.textContent = '';
+    showStatus('done', `完了 — ${done}ページのPDFをダウンロードしました`);
+
+  } catch (err) {
+    console.error(err);
+    showStatus('error', `エラー: ${err.message}`);
+    progressFill.style.width = '0%';
+    progressWrap.classList.remove('active');
+  }
+
+  mergeBtn.disabled = false;
+}
+
+function showStatus(type, msg) {
+  statusBar.className = `status-bar ${type}`;
+  statusMsg.textContent = msg;
+  statusIcon.innerHTML =
+    type === 'processing' ? '<div class="spinner"></div>' :
+    type === 'done'       ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>' :
+                            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01" stroke-linecap="round"/></svg>';
+}
+
+function hideStatus() { statusBar.className = 'status-bar'; }
+</script>
+</body>
+</html>
