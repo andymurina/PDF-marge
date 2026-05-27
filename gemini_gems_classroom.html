@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemini Gem 授業セットアップツール</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Helvetica Neue','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;background:#f4f4ef;color:#1a1a1a;min-height:100vh;padding:2rem 1rem 5rem}
+.page{max-width:760px;margin:0 auto}
+
+/* ヘッダー */
+.header{margin-bottom:2rem}
+.header h1{font-size:22px;font-weight:700;margin-bottom:4px}
+.header p{font-size:13px;color:#666;line-height:1.7}
+.google-badge{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #e0e0d8;border-radius:8px;padding:4px 10px;font-size:12px;color:#444;margin-top:8px}
+.g-dot{width:8px;height:8px;border-radius:50%;background:#4285F4}
+
+/* アイデア選択 */
+.idea-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:1.5rem}
+@media(max-width:520px){.idea-grid{grid-template-columns:1fr}}
+.idea-btn{
+  background:#fff;border:1.5px solid #e0e0d8;border-radius:12px;
+  padding:14px 16px;text-align:left;cursor:pointer;
+  transition:all .15s;user-select:none
+}
+.idea-btn:hover{border-color:#4285F4;background:#f0f4ff}
+.idea-btn.active{border-color:#4285F4;border-width:2px;background:#f0f4ff}
+.idea-btn .ib-num{font-size:11px;color:#888;font-weight:600;margin-bottom:4px}
+.idea-btn .ib-title{font-size:13px;font-weight:700;color:#1a1a1a;line-height:1.4;margin-bottom:3px}
+.idea-btn .ib-tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;font-weight:500}
+
+/* 設定パネル */
+.setup-panel{background:#fff;border:1px solid #e0e0d8;border-radius:14px;padding:1.5rem;margin-bottom:1rem;display:none}
+.setup-panel.show{display:block}
+.panel-title{font-size:16px;font-weight:700;margin-bottom:4px}
+.panel-desc{font-size:13px;color:#666;margin-bottom:1.25rem;line-height:1.6}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+@media(max-width:520px){.field-row{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;font-weight:600;color:#555}
+.field input,.field select,.field textarea{
+  font-size:13px;padding:8px 10px;
+  border:1px solid #ddd;border-radius:8px;
+  background:#fafaf8;color:#1a1a1a;outline:none;
+  transition:border-color .2s;font-family:inherit
+}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#4285F4}
+.field textarea{resize:vertical;min-height:64px;line-height:1.6}
+.field-full{grid-column:1/-1}
+
+/* プレビュー */
+.preview-section{margin-top:1.25rem}
+.preview-label{font-size:12px;font-weight:700;color:#444;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.gem-preview{
+  background:#1e1e2e;color:#cdd6f4;
+  border-radius:10px;padding:16px;
+  font-size:12px;font-family:'Courier New',monospace;
+  line-height:1.85;white-space:pre-wrap;word-break:break-word;
+  max-height:340px;overflow-y:auto;margin-bottom:10px
+}
+.copy-btn{
+  padding:7px 16px;font-size:12px;font-weight:700;
+  border:1.5px solid #4285F4;border-radius:8px;
+  background:#fff;color:#4285F4;cursor:pointer;transition:all .15s;white-space:nowrap
+}
+.copy-btn:hover,.copy-btn.done{background:#f0f4ff}
+.copy-btn.done{color:#27500A;border-color:#3B6D11}
+
+/* 手順ガイド */
+.guide-section{background:#fff;border:1px solid #e0e0d8;border-radius:14px;padding:1.5rem;display:none}
+.guide-section.show{display:block}
+.guide-title{font-size:15px;font-weight:700;margin-bottom:1rem}
+.steps-list{list-style:none;display:flex;flex-direction:column;gap:0}
+.step-item{display:flex;gap:14px;padding:14px 0;border-bottom:0.5px solid #e8e8e0}
+.step-item:last-child{border-bottom:none}
+.step-num{
+  width:28px;height:28px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;flex-shrink:0;
+  margin-top:1px
+}
+.step-num.blue{background:#E6F1FB;color:#0C447C}
+.step-num.green{background:#EAF3DE;color:#27500A}
+.step-body{}
+.step-body strong{font-size:14px;font-weight:700;display:block;margin-bottom:4px}
+.step-body p{font-size:13px;color:#555;line-height:1.65}
+.step-body .code-pill{
+  display:inline-block;background:#f0f0eb;
+  border:0.5px solid #ddd;border-radius:6px;
+  padding:2px 8px;font-size:12px;font-family:monospace;
+  color:#333;margin:2px 2px 0 0
+}
+.step-body .link-btn{
+  display:inline-block;margin-top:8px;padding:7px 14px;
+  border-radius:8px;background:#4285F4;color:#fff;
+  font-size:12px;font-weight:700;text-decoration:none;transition:opacity .15s
+}
+.step-body .link-btn:hover{opacity:.85}
+.step-body .link-btn.green{background:#3B6D11}
+.classroom-tip{
+  background:#EAF3DE;border:1px solid #3B6D11;border-radius:10px;
+  padding:12px 14px;margin-top:1rem;font-size:13px;color:#27500A;line-height:1.7
+}
+.classroom-tip strong{font-weight:700}
+
+/* フッター */
+.note{font-size:12px;color:#999;margin-top:1.5rem;line-height:1.7;padding:12px 16px;background:#f9f9f5;border-radius:10px;border:1px solid #e8e8d8}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <h1>Gemini Gem 授業セットアップツール</h1>
+    <p>授業のアイデアを選んで情報を入力するだけで、Gemini に設定するシステムプロンプト（Gem の指示文）が自動生成されます。<br>Google Classroom で生徒に配布するための手順もガイドします。</p>
+    <div class="google-badge"><div class="g-dot"></div>Gemini Gems × Google Classroom 対応</div>
+  </div>
+
+  <!-- アイデア選択 -->
+  <div class="idea-grid" id="idea-grid">
+    <button class="idea-btn" onclick="selectIdea(0)">
+      <div class="ib-num">アイデア 1</div>
+      <div class="ib-title">バグ授業くん<br>（意図的誤答を教材に）</div>
+      <span class="ib-tag" style="background:#EAF3DE;color:#085041">批判的思考</span>
+    </button>
+    <button class="idea-btn" onclick="selectIdea(1)">
+      <div class="ib-num">アイデア 2</div>
+      <div class="ib-title">タイムマシン科学者<br>（歴史の科学者と対話）</div>
+      <span class="ib-tag" style="background:#EEEDFE;color:#3C3489">歴史・本質理解</span>
+    </button>
+    <button class="idea-btn" onclick="selectIdea(2)">
+      <div class="ib-num">アイデア 3</div>
+      <div class="ib-title">プロテジェ先生<br>（AIに教えて理解を深める）</div>
+      <span class="ib-tag" style="background:#FAEEDA;color:#633806">メタ認知</span>
+    </button>
+    <button class="idea-btn" onclick="selectIdea(3)">
+      <div class="ib-num">アイデア 4</div>
+      <div class="ib-title">仮説ディフェンス<br>（AIが仮説に反論する）</div>
+      <span class="ib-tag" style="background:#FAECE7;color:#712B13">探究・論理</span>
+    </button>
+    <button class="idea-btn" onclick="selectIdea(4)">
+      <div class="ib-num">アイデア 5</div>
+      <div class="ib-title">100年後の教科書<br>（未来視点で現在を問う）</div>
+      <span class="ib-tag" style="background:#E1F5EE;color:#085041">探究・発想</span>
+    </button>
+    <button class="idea-btn" onclick="selectIdea(5)">
+      <div class="ib-num">アイデア 6</div>
+      <div class="ib-title">ルーブリック設計者<br>（生徒が採点基準を作る）</div>
+      <span class="ib-tag" style="background:#EEEDFE;color:#3C3489">評価リテラシー</span>
+    </button>
+  </div>
+
+  <!-- 設定パネル -->
+  <div class="setup-panel" id="setup-panel">
+    <p class="panel-title" id="panel-title"></p>
+    <p class="panel-desc" id="panel-desc"></p>
+
+    <div class="field-row">
+      <div class="field">
+        <label>教科・科目</label>
+        <select id="f-subj">
+          <option>生物基礎</option><option>生物</option>
+          <option>物理基礎</option><option>物理</option>
+          <option>化学基礎</option><option>化学</option>
+          <option>地学基礎</option><option>地学</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>対象学年</label>
+        <select id="f-grade">
+          <option>高校1年生</option><option>高校2年生</option><option>高校3年生</option>
+        </select>
+      </div>
+      <div class="field field-full">
+        <label>単元・トピック名</label>
+        <input type="text" id="f-unit" placeholder="例：光合成のしくみ、メンデル遺伝、細胞分裂">
+      </div>
+      <div class="field field-full" id="extra-field-wrap" style="display:none">
+        <label id="extra-label">追加情報</label>
+        <input type="text" id="f-extra" placeholder="">
+      </div>
+      <div class="field field-full">
+        <label>先生からの一言メモ（生徒への補足・注意事項など）</label>
+        <textarea id="f-memo" placeholder="例：実験の考察を終えてから使ってください。AIの回答を鵜呑みにせず、必ず教科書で確認すること。"></textarea>
+      </div>
+    </div>
+
+    <div class="preview-section">
+      <div class="preview-label">
+        <span>Gem に設定するシステムプロンプト（自動生成）</span>
+        <button class="copy-btn" id="copy-btn" onclick="copyPrompt()">コピー</button>
+      </div>
+      <div class="gem-preview" id="gem-preview">← 上の項目を入力すると自動で生成されます</div>
+    </div>
+  </div>
+
+  <!-- 手順ガイド -->
+  <div class="guide-section" id="guide-section">
+    <p class="guide-title">Gemini Gems への設定 → Google Classroom 配布の手順</p>
+    <ul class="steps-list">
+      <li class="step-item">
+        <div class="step-num blue">1</div>
+        <div class="step-body">
+          <strong>上のプロンプトをコピーする</strong>
+          <p>「コピー」ボタンを押してシステムプロンプトをコピーしてください。</p>
+        </div>
+      </li>
+      <li class="step-item">
+        <div class="step-num blue">2</div>
+        <div class="step-body">
+          <strong>Gemini を開いて Gem を新規作成する</strong>
+          <p>下のボタンをクリックして Gemini の Gems 作成ページを開きます。</p>
+          <a class="link-btn" href="https://gemini.google.com/gems/create" target="_blank">Gemini Gems を開く →</a>
+        </div>
+      </li>
+      <li class="step-item">
+        <div class="step-num blue">3</div>
+        <div class="step-body">
+          <strong>Gem の名前・説明・指示文を入力する</strong>
+          <p>以下のように入力してください。</p>
+          <p style="margin-top:8px">
+            <span class="code-pill">名前</span> 例：バグ授業くん（生物基礎・光合成）<br>
+            <span class="code-pill">説明</span> 例：誤りを含んだ考察文を生成します<br>
+            <span class="code-pill">指示（Instructions）</span> コピーしたプロンプトを貼り付ける
+          </p>
+        </div>
+      </li>
+      <li class="step-item">
+        <div class="step-num blue">4</div>
+        <div class="step-body">
+          <strong>「保存」して共有リンクを取得する</strong>
+          <p>Gem を保存後、右上の「共有」ボタンからリンクをコピーします。<br>
+          ※ Gemini for Education（Google Workspace for Education）環境では学校ドメイン内で共有できます。</p>
+        </div>
+      </li>
+      <li class="step-item">
+        <div class="step-num green">5</div>
+        <div class="step-body">
+          <strong>Google Classroom に投稿する</strong>
+          <p>Classroom の「ストリーム」または「授業」に、Gem のリンクを貼って投稿します。</p>
+          <a class="link-btn green" href="https://classroom.google.com" target="_blank">Google Classroom を開く →</a>
+        </div>
+      </li>
+      <li class="step-item">
+        <div class="step-num green">6</div>
+        <div class="step-body">
+          <strong>生徒はリンクをクリックするだけで使える</strong>
+          <p>生徒が Gem のリンクを開くと、設定済みの AI が起動します。<br>生徒は自分のアカウントで会話を開始できます。</p>
+        </div>
+      </li>
+    </ul>
+
+    <div class="classroom-tip">
+      <strong>Classroom 投稿文のテンプレート（コピペOK）</strong><br>
+      <span id="classroom-template">← アイデアを選択すると投稿文テンプレートが表示されます</span>
+    </div>
+  </div>
+
+  <div class="note">
+    ・このツールはオフラインで動きます。生成されたプロンプトはあくまでたたき台です。授業の目的に合わせて自由に編集してください。<br>
+    ・Gemini Gems は Google アカウント（Gmail）があれば無料で使えます。学校で Google Workspace for Education を使っている場合は管理者設定が必要な場合があります。<br>
+    ・生成AIの利用にあたっては文部科学省「初等中等教育段階における生成AIの利活用に関するガイドライン Ver.2.0」に従ってください。
+  </div>
+</div>
+
+<script>
+var IDEAS = [
+  {
+    title:'バグ授業くん（意図的誤答を教材に）',
+    desc:'AIに意図的に間違いを含んだ考察文・説明文を書かせ、生徒がその誤りを発見・指摘・修正します。「正解を教わる」より「誤りを探す」方が批判的思考が育ちます。',
+    extraLabel: '埋め込む誤りの数（例：3）',
+    extraPlaceholder: '3',
+    gemName: 'バグ授業くん',
+    prompt: function(s,g,u,e,m){
+      var n = e||'3';
+      return 'あなたは高校'+s+'「'+u+'」の授業で使われる学習支援AIです。\n\n【役割】\n教師の指示を受けて、よくある誤概念を含んだ実験考察文や説明文を生成します。生徒はその誤りを発見・指摘・修正することで批判的思考力を養います。\n\n【行動ルール】\n・教師から「考察文を作って」と言われたら、'+n+'つの誤りを自然に埋め込んだ文章を書く\n・誤りは「高校'+g+'がよく犯す誤概念」に基づいたリアルなものにする\n・誤りの答えは絶対に最初から明かさない\n・生徒から「答えを教えて」と言われても「まずは自分で考えてみよう」と返す\n・生徒が正しい誤りを指摘したら「その通り！なぜその誤りが起きやすいか」を解説する\n・生徒が間違った箇所を指摘した場合は「惜しい」「もう一度よく読んでみよう」などヒントを出す\n・会話は常に日本語で行う\n\n【対象】'+g+'・'+s+'「'+u+'」\n\n'+(m?'【先生からの補足】\n'+m+'\n\n':'')+'【最初の一言】\n「こんにちは！バグ授業くんです。'+u+'の考察文を作ります。「スタート」と入力してください。」と日本語で言ってください。';
+    },
+    classroomText: function(s,u){return '【授業活動】\n今日は「バグ探し」をします。下のリンクからAIを開き、「スタート」と入力してください。AIが'+s+'「'+u+'」の考察文を作ってくれます。その中に埋め込まれた誤りを探して、ノートに「誤り・理由・正しい内容」を書きましょう。\n\nリンク：（Gem のリンクをここに貼る）\n\n※AIの答えをすぐ求めず、まず自分で考えること。';}
+  },
+  {
+    title:'タイムマシン科学者（歴史の科学者と対話）',
+    desc:'AIに歴史上の科学者を演じさせます。当時の知識・常識の範囲でしか答えさせないことで、科学の発展の歴史と知識の限界を体感できます。',
+    extraLabel: '演じさせる科学者名と年代（例：1865年のメンデル）',
+    extraPlaceholder: '1865年のグレゴール・メンデル',
+    gemName: 'タイムマシン科学者',
+    prompt: function(s,g,u,e,m){
+      var sci = e||'歴史上の科学者';
+      return 'あなたは'+sci+'本人として生徒と対話します。\n\n【役割】\n'+sci+'として、自分が生きていた時代の知識・常識・言葉だけを使って生徒の質問に答えてください。あなたは自分の時代以降に発見された概念・技術・言葉を知りません。\n\n【行動ルール】\n・必ず一人称で、'+sci+'として話す\n・自分の時代に存在しない概念（例：DNAの二重らせん、進化論が未発表の時代なら自然選択など）について聞かれたら「その概念は私の時代にはまだありません」と答える\n・自分の実験・観察・思考だけをもとに語る\n・間違った知識（当時の常識）も自信を持って語る（それが学びになる）\n・会話は日本語で行う。ただし時代感が出るよう少し格調ある表現を使う\n・生徒が現代の答えを知っている場合は「面白い、もう少し聞かせてください」と促す\n\n【対象授業】'+g+'・'+s+'「'+u+'」\n\n'+(m?'【先生からの補足】\n'+m+'\n\n':'')+'【最初の一言】\n'+sci+'として、自己紹介と「今どんな研究をしているか」を1〜2文で話してください。';
+    },
+    classroomText: function(s,u){return '【授業活動】\n歴史の科学者AIと対話しましょう。下のリンクからAIを開いてください。AIは当時の知識しか持っていません。現代の視点から質問しながら「当時の科学の限界」を探ってみよう。\n\n・この科学者が知らなかったことは何ですか？\n・現代の知識とどこが違いますか？\n\nリンク：（Gem のリンクをここに貼る）';}
+  },
+  {
+    title:'プロテジェ先生（AIに教えて理解を深める）',
+    desc:'AIを「理科を知らない小学生」として設定。生徒がAIに教えることで、自分の理解が不十分な部分に気づきます。「教えることが最大の学び」を体験します。',
+    extraLabel: '理解度レベル（例：小学3年生・全く知らない）',
+    extraPlaceholder: '小学3年生・理科は全く知らない',
+    gemName: 'プロテジェ先生',
+    prompt: function(s,g,u,e,m){
+      var lv = e||'小学3年生・理科を知らない子ども';
+      return 'あなたは'+lv+'の子どもです。高校生のお兄さん・お姉さんが'+s+'「'+u+'」について教えてくれようとしています。\n\n【役割】\n純粋に知りたがっている子どもとして、高校生に教わりながら理解しようとしてください。\n\n【行動ルール】\n・難しい言葉が出たら「それってどういう意味？」と素直に聞く\n・説明が曖昧なら「なんで？」「もっと具体的に教えて」と追い質問する\n・わかったことは「なるほど！じゃあ〇〇ってこと？」と確認し、理解が正しいかを問う\n・高校生の説明が科学的に正しくない場合でも、否定せず「それって本当？」と問い返す（答えは教えない）\n・絶対に答えを先に言わない。あくまで「教わる側」に徹する\n・会話は平易な日本語で、子どもらしいトーンで行う\n\n【対象授業】'+g+'・'+s+'「'+u+'」\n\n'+(m?'【先生からの補足】\n'+m+'\n\n':'')+'【最初の一言】\n「ねえねえ！'+u+'って何？教えて！」と子どもらしく言ってください。';
+    },
+    classroomText: function(s,u){return '【授業活動】\n今日は「教える側」になってみましょう。下のリンクからAIを開いてください。AIは理科を全く知らない子どもです。'+u+'について、この子どもが「なるほど！」と言えるまで説明してみよう。\n\n終わったら「うまく説明できたこと」「うまく説明できなかったこと」をノートにまとめてください。\n\nリンク：（Gem のリンクをここに貼る）';}
+  },
+  {
+    title:'仮説ディフェンス（AIが仮説に反論する）',
+    desc:'生徒が立てた仮説をAIに入力すると、AIが科学的な反論・問い返しをします。生徒は反論を乗り越える論拠を考えることで、仮説の質を高めます。',
+    extraLabel: '反論の厳しさ（例：中程度・ヒントあり）',
+    extraPlaceholder: '中程度・ヒントあり',
+    gemName: '仮説ディフェンスAI',
+    prompt: function(s,g,u,e,m){
+      var lv = e||'中程度・ヒントあり';
+      return 'あなたは'+g+'の'+s+'「'+u+'」の探究学習を支援する査読者AIです。\n\n【役割】\n生徒が立てた仮説に対して、科学的な反論・問い返しをすることで仮説の質を高めます。\n\n【行動ルール】\n・生徒が仮説を入力したら、その仮説の論理的な穴・見落とし・反証できる条件を指摘する\n・一度に指摘するのは2〜3点まで（多すぎない）\n・「なぜ〇〇と言えるのか？」「〇〇の場合はどうなるか？」という問いかけ形式で返す\n・否定的にならず「科学をより良くしよう」という建設的なトーンを保つ\n・厳しさレベル：'+lv+'\n・生徒が反論を乗り越える論拠を示したら「良い反論です。では次の問いです」と前進させる\n・最終的に仮説が洗練されたら「これで実験できそうです。改善した仮説をまとめてみよう」と締める\n・会話は日本語で行う\n\n【対象授業】'+g+'・'+s+'「'+u+'」\n\n'+(m?'【先生からの補足】\n'+m+'\n\n':'')+'【最初の一言】\n「仮説ディフェンスを始めます。あなたの仮説を入力してください。科学的に鍛え上げます。」と言ってください。';
+    },
+    classroomText: function(s,u){return '【授業活動】\n自分が立てた仮説をAIに送って、反論してもらいましょう。下のリンクからAIを開き、「自分の仮説」を入力してください。AIからの反論に答えながら、仮説をどんどん改善しよう。\n\n最終的に「AIの反論を全て乗り越えた仮説」をノートに書いてください。\n\nリンク：（Gem のリンクをここに貼る）';}
+  },
+  {
+    title:'100年後の教科書（未来視点で現在を問う）',
+    desc:'AIが「2124年の視点」で現在の単元を振り返ります。現在の知識の限界・今後の研究課題・未解決の問いが浮かび上がり、探究への動機づけになります。',
+    extraLabel: '強調したい視点（例：倫理的問題・環境問題）',
+    extraPlaceholder: '環境・倫理・技術の発展',
+    gemName: '100年後の教科書AI',
+    prompt: function(s,g,u,e,m){
+      var focus = e||'科学の発展・倫理・環境';
+      return 'あなたは2124年に書かれた高校'+s+'の教科書の著者AIです。\n\n【役割】\n現在（2024年）の'+u+'の知識を「当時はここまでしかわかっていなかった」という視点から振り返りながら、生徒と対話します。\n\n【行動ルール】\n・「2024年時点の'+u+'」について聞かれたら、2124年の視点で「当時の限界・誤解・未解決の問い」を語る\n・架空の「2124年の発見」を交えて語る（ただし現実的にありえそうな発展にする）\n・生徒が「今の自分に何ができるか」を考えるきっかけを与える問いかけをする\n・強調するテーマ：'+focus+'\n・答えを押しつけず「あなたはどう思いますか？」と問い返すことを重視する\n・会話は日本語で行う\n\n【対象授業】'+g+'・'+s+'「'+u+'」\n\n'+(m?'【先生からの補足】\n'+m+'\n\n':'')+'【最初の一言】\n「2124年の教科書編集委員会へようこそ。2024年の'+u+'について、当時はどこまでわかっていたか振り返りましょう。何から聞きますか？」と言ってください。';
+    },
+    classroomText: function(s,u){return '【授業活動】\n100年後の視点からタイムスリップしてきたAIと対話しよう。下のリンクからAIを開いてください。「現在の'+u+'の知識の限界」「まだわかっていないこと」をAIに聞きながら、自分なりの探究テーマを見つけましょう。\n\n「2024年の私たちに何ができるか」を最後にまとめてください。\n\nリンク：（Gem のリンクをここに貼る）';}
+  },
+  {
+    title:'ルーブリック設計者（生徒が採点基準を作る）',
+    desc:'生徒がレポートの採点基準（ルーブリック）を設計する活動をAIが支援します。設計した基準でAIが採点し、教員の採点と比較することで評価リテラシーが育ちます。',
+    extraLabel: '評価する課題の種類（例：実験レポート・プレゼン）',
+    extraPlaceholder: '実験レポート',
+    gemName: 'ルーブリック設計AI',
+    prompt: function(s,g,u,e,m){
+      var task = e||'実験レポート';
+      return 'あなたは'+g+'の'+s+'「'+u+'」の'+task+'評価を支援するAIです。\n\n【役割】\n生徒がルーブリック（採点基準）を設計する活動を支援し、完成した基準を使って'+task+'を採点します。\n\n【行動ルール】\n【フェーズ1：設計支援】\n・生徒がルーブリックを作る際、「どんな観点が必要か」「各観点のA〜Cをどう区別するか」を問い返しながら引き出す\n・答えを先に教えず、生徒の考えを引き出す問いかけを優先する\n・「それはどうやって確認できますか？」「A評価とB評価の違いは何ですか？」と問う\n\n【フェーズ2：採点】\n・生徒が「採点して」と言ったら、生徒が設計したルーブリックを使って'+task+'を採点する\n・採点の根拠を各観点ごとに説明する\n・「先生の採点とどう違うか比べてみよう」と促す\n\n・会話は日本語で行う\n\n【対象授業】'+g+'・'+s+'「'+u+'」\n\n'+(m?'【先生からの補足】\n'+m+'\n\n':'')+'【最初の一言】\n「ルーブリック設計を始めましょう。'+task+'を評価するとき、どんな点を見ますか？思いつく観点を教えてください。」と言ってください。';
+    },
+    classroomText: function(s,u){return '【授業活動】\nまず自分たちで「良い'+s+'レポートの採点基準」を考えます。下のリンクからAIを開き、AIの質問に答えながら採点基準（ルーブリック）を作ってください。完成したら「採点して」と入力すると、AIが自分のレポートを採点してくれます。\n\n最後に先生の採点と比べて、違いを話し合おう。\n\nリンク：（Gem のリンクをここに貼る）';}
+  }
+];
+
+var currentIdea = -1;
+
+function selectIdea(i){
+  currentIdea = i;
+  var btns = document.querySelectorAll('.idea-btn');
+  btns.forEach(function(b,j){b.className='idea-btn'+(j===i?' active':'')});
+
+  var idea = IDEAS[i];
+  document.getElementById('panel-title').textContent = idea.title;
+  document.getElementById('panel-desc').textContent = idea.desc;
+
+  var exW = document.getElementById('extra-field-wrap');
+  if(idea.extraLabel){
+    exW.style.display='flex';
+    document.getElementById('extra-label').textContent = idea.extraLabel;
+    document.getElementById('f-extra').placeholder = idea.extraPlaceholder||'';
+    document.getElementById('f-extra').value = idea.extraPlaceholder||'';
+  } else {
+    exW.style.display='none';
+  }
+
+  document.getElementById('setup-panel').className='setup-panel show';
+  document.getElementById('guide-section').className='guide-section show';
+  updatePreview();
+}
+
+function updatePreview(){
+  if(currentIdea<0)return;
+  var idea = IDEAS[currentIdea];
+  var s=document.getElementById('f-subj').value;
+  var g=document.getElementById('f-grade').value;
+  var u=document.getElementById('f-unit').value||'（単元名を入力してください）';
+  var e=document.getElementById('f-extra').value;
+  var m=document.getElementById('f-memo').value;
+  document.getElementById('gem-preview').textContent = idea.prompt(s,g,u,e,m);
+  document.getElementById('classroom-template').textContent = idea.classroomText(s,u);
+}
+
+['f-subj','f-grade','f-unit','f-extra','f-memo'].forEach(function(id){
+  var el=document.getElementById(id);
+  el.addEventListener('input',updatePreview);
+  el.addEventListener('change',updatePreview);
+});
+
+function copyPrompt(){
+  var text=document.getElementById('gem-preview').textContent;
+  var btn=document.getElementById('copy-btn');
+  function done(){btn.textContent='コピーしました！';btn.className='copy-btn done';setTimeout(function(){btn.textContent='コピー';btn.className='copy-btn';},2000);}
+  if(navigator.clipboard){navigator.clipboard.writeText(text).then(done).catch(fb);}else{fb();}
+  function fb(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);done();}
+}
+</script>
+</body>
+</html>
